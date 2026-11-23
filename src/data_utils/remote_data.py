@@ -1,21 +1,19 @@
+import gzip
 import io
 import os
 import pathlib
 import re
 import sys
+import time
 import zipfile
 from contextlib import redirect_stdout
 from pathlib import Path
 
 import pandas as pd
 import requests
+from Bio import SwissProt
 from goatools.base import download_go_basic_obo
 from goatools.obo_parser import GODag
-import time
-from pathlib import Path
-from Bio import SwissProt
-import gzip
-
 
 if sys.platform == "win32":
     BPK_CACHE_ROOT = Path(os.environ.get("BPK_CACHE_DIR", "%LOCALAPPDAT%/bioprofilekit")).expanduser().resolve()
@@ -25,9 +23,6 @@ else:
     raise RuntimeError(f"Unsupported operating system: {sys.platform}")
 
 CACHE_TIL_DAYS = 30
-
-
-#CACHE_DIR = Path.cwd() / ".bioprofilekit" / "taxonomy" #ToDo change to Home --> Backend
 
 TAXONOMY_CACHE_DIR = BPK_CACHE_ROOT / "taxonomy"
 GO_CACHE_DIR = BPK_CACHE_ROOT / "go"

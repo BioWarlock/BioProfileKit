@@ -109,7 +109,6 @@ def overview(df: pd.DataFrame, file) -> DatasetSummary:
         empty_rows=(~non_empty).sum(),
         dup_row=int(df[non_empty].duplicated().sum()),
         dup_col=int(pd.Series([hash(pd.util.hash_pandas_object(df[c], index=False).to_numpy().tobytes()) for c in df.columns]).duplicated().sum()),
-        #dup_col=int(df.columns.duplicated().sum()),
         ratio=round(df.shape[0] / df.shape[1], 3),
         memory=int(df.memory_usage(deep=True).sum()),
         alerts=0,

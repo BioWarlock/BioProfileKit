@@ -3,7 +3,6 @@ import pandas as pd
 import plotly.express as px
 import plotly.graph_objects as go
 from scipy.sparse import coo_matrix
-from scipy.stats import chi2_contingency
 
 from models.multivariate import MultivariateAnalysis
 from .plot_utils import apply_standard_axes, fig_html
@@ -504,19 +503,6 @@ def balance_plot(df, target):
     return fig.to_html(full_html=False, include_plotlyjs=False)
 
 
-"""def boxplot(df: pd.DataFrame):
-    df = df.select_dtypes(include=['float64', 'int64']).dropna(axis=1, how='all')
-    fig = go.Figure()
-    for col in df:
-        fig.add_trace(go.Box(y=df[col].values, name=df[col].name))
-    fig.update_yaxes(type="log", title="Logarithmic", showticklabels=False)
-    fig.update_layout(
-        xaxis=dict(rangeslider=dict(visible=True), type="linear"),
-        title="Boxplot", xaxis_title="Columns",
-        yaxis_title="Values", legend_title="Columns",
-    )
-    return fig.to_html(full_html=False, include_plotlyjs=False)
-"""
 def _compact(a) -> np.ndarray:
     """Kleinster dtype, der die Werte exakt darstellt – sonst unverändert."""
     a = np.asarray(a)

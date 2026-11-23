@@ -1,5 +1,5 @@
 from pandas import DataFrame
-from plotly import express as px, graph_objects as go
+from plotly import express as px, graph_objs as go, graph_objects as go
 from plotly.subplots import make_subplots
 
 from analysis.plot_utils import fig_html, _config
@@ -56,6 +56,7 @@ def gc_distribution(all_overview: DataFrame):
             ticksuffix="%"
         )
     )
+
     return fig_html(fig, config=_config("gc_distribution"))
 
 
