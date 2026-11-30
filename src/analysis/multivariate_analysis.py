@@ -569,9 +569,11 @@ def boxplot(df: pd.DataFrame):
                                      name=f"{col} outliers",
                                      hovertemplate=f"{col}<br>%{{customdata:.4g}}<extra></extra>"))
 
-    tickvals, ticktext = _symlog_ticks(np.nanmin(df.to_numpy()), np.nanmax(df.to_numpy()))
-    fig.update_yaxes(title="Values (symmetric log)", tickvals=tickvals, ticktext=ticktext,
-                     zeroline=True, zerolinecolor="#A1ACBD")
+    if not df.empty:
+        vals = df.to_numpy()
+        tickvals, ticktext = _symlog_ticks(np.nanmin(vals), np.nanmax(vals))
+        fig.update_yaxes(tickvals=tickvals, ticktext=ticktext)
+    fig.update_yaxes(title="Values (symmetric log)", zeroline=True, zerolinecolor="#A1ACBD")
     fig.update_layout(title="Boxplot", xaxis_title="Columns", legend_title="Columns",
                       plot_bgcolor="white", hovermode="x", hoverdistance=10)
     apply_standard_axes(fig)
