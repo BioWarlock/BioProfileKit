@@ -253,10 +253,13 @@ class TestBuildSunburstData:
         assert result.iloc[0]["count"] == 5
         assert result.iloc[0]["species"] == "Homo sapiens"
 
-    def test_unmatched_names_are_dropped(self):
+    def test_unmatched_names_go_to_unresolved(self):
         col = pd.Series(["Unknown Organism"] * 5)
         result = build_sunburst_data(col, {}, lineage_table())
-        assert result.empty
+        assert len(result) == 1
+        assert result.iloc[0]["superdomain"] == "Unresolved"
+        assert result.iloc[0]["count"] == 5
+        assert result.iloc[0][SUNBURST_PATH[1:]].isna().all()
 
     def test_empty_lineage_table_returns_empty_with_columns(self):
         col = pd.Series(["Homo sapiens"] * 5)
