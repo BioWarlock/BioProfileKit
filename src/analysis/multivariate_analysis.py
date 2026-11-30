@@ -523,7 +523,7 @@ def _compact_df(df: pd.DataFrame) -> pd.DataFrame:
 CB_BLUE = ["#0F65A0", "#00447B", "#4082C0", "#65A1E1", "#87C1FF", "#A9E1FF",
            "#3D4756", "#A1ACBD", "#932263", "#A83665", "#D27897", "#994564"]
 
-def boxplot(df: pd.DataFrame):
+"""def boxplot(df: pd.DataFrame):
     df = df.select_dtypes(include='number').dropna(axis=1, how='all')
     fig = go.Figure()
     for i, col in enumerate(df):
@@ -544,9 +544,64 @@ def boxplot(df: pd.DataFrame):
                                      legendgroup=col, showlegend=False,
                                      name=f"{col} outliers",
                                      hovertemplate=f"{col}<br>%{{y}}<extra></extra>"))
-    fig.update_yaxes(type="log", title="Values (log)", showticklabels=False)
+    #fig.update_yaxes(type="log", title="Values (log)", showticklabels=False)
+    fig.update_yaxes(title="Values")
     fig.update_layout(title="Boxplot", xaxis_title="Columns",
                       legend_title="Columns", plot_bgcolor="white")
+    apply_standard_axes(fig)
+    return fig_html(fig)"""
+def _symlog(x):
+    """Symmetrische Log-Transformation: log für große Beträge, linear um 0, negative Werte erlaubt."""
+    x = np.asarray(x, dtype=float)
+    return np.sign(x) * np.log10(1 + np.abs(x))
+
+
+def _symlog_ticks(vmin: float, vmax: float):
+    mags = [0] + [10 ** k for k in range(0, 8)]
+    ticks = sorted({s * m for m in mags for s in (-1, 1)})
+    ticks = [t for t in ticks if vmin <= t <= vmax] or [0]
+    return list(_symlog(ticks)), [f"{t:g}" for t in ticks]
+
+
+def boxplot(df: pd.DataFrame):
+    df = df.select_dtypes(include='number').dropna(axis=1, how='all')
+    fig = go.Figure()
+    for i, col in enumerate(df):
+        color = CB_BLUE[i % len(CB_BLUE)]
+        v = df[col].dropna().to_numpy()
+        q1, med, q3 = np.percentile(v, [25, 50, 75])
+        iqr = q3 - q1
+        lo = v[v >= q1 - 1.5 * iqr].min()
+        hi = v[v <= q3 + 1.5 * iqr].max()
+
+        fig.add_trace(go.Box(x=[col], name=col,
+                             q1=_symlog([q1]), median=_symlog([med]), q3=_symlog([q3]),
+                             lowerfence=_symlog([lo]), upperfence=_symlog([hi]),
+                             boxpoints=False, marker_color=color, line_width=1.5,
+                             legendgroup=col, hoverinfo="skip"))
+
+        stats = [("min", v.min()), ("lower fence", lo), ("q1", q1), ("median", med),
+                 ("q3", q3), ("upper fence", hi), ("max", v.max())]
+        for label, val in stats:
+            fig.add_trace(go.Scatter(x=[col], y=_symlog([val]), mode="markers",
+                                     marker=dict(size=1, color=color, opacity=0),
+                                     legendgroup=col, showlegend=False,
+                                     hovertemplate=f"{label}: {val:.4g}<extra></extra>"))
+
+        out = np.unique(v[(v < lo) | (v > hi)])
+        if out.size:
+            fig.add_trace(go.Scatter(x=np.full(out.size, col), y=_symlog(out), customdata=out,
+                                     mode="markers",
+                                     marker=dict(size=4, color=color, opacity=0.6),
+                                     legendgroup=col, showlegend=False,
+                                     name=f"{col} outliers",
+                                     hovertemplate=f"{col}<br>%{{customdata:.4g}}<extra></extra>"))
+
+    tickvals, ticktext = _symlog_ticks(np.nanmin(df.to_numpy()), np.nanmax(df.to_numpy()))
+    fig.update_yaxes(title="Values (symmetric log)", tickvals=tickvals, ticktext=ticktext,
+                     zeroline=True, zerolinecolor="#A1ACBD")
+    fig.update_layout(title="Boxplot", xaxis_title="Columns", legend_title="Columns",
+                      plot_bgcolor="white", hovermode="x", hoverdistance=10)
     apply_standard_axes(fig)
     return fig_html(fig)
 
