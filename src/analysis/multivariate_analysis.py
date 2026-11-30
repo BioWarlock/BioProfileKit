@@ -523,35 +523,7 @@ def _compact_df(df: pd.DataFrame) -> pd.DataFrame:
 CB_BLUE = ["#0F65A0", "#00447B", "#4082C0", "#65A1E1", "#87C1FF", "#A9E1FF",
            "#3D4756", "#A1ACBD", "#932263", "#A83665", "#D27897", "#994564"]
 
-"""def boxplot(df: pd.DataFrame):
-    df = df.select_dtypes(include='number').dropna(axis=1, how='all')
-    fig = go.Figure()
-    for i, col in enumerate(df):
-        color = CB_BLUE[i % len(CB_BLUE)]
-        v = df[col].dropna().to_numpy()
-        q1, med, q3 = np.percentile(v, [25, 50, 75])
-        iqr = q3 - q1
-        lo = v[v >= q1 - 1.5 * iqr].min()
-        hi = v[v <= q3 + 1.5 * iqr].max()
-        fig.add_trace(go.Box(x=[col], name=col, q1=[q1], median=[med], q3=[q3],
-                             lowerfence=[lo], upperfence=[hi], boxpoints=False,
-                             marker_color=color, line_width=1.5,
-                             legendgroup=col))
-        out = np.unique(v[(v < lo) | (v > hi)])
-        if out.size:
-            fig.add_trace(go.Scatter(x=np.full(out.size, col), y=_compact(out), mode="markers",
-                                     marker=dict(size=4, color=color, opacity=0.6),
-                                     legendgroup=col, showlegend=False,
-                                     name=f"{col} outliers",
-                                     hovertemplate=f"{col}<br>%{{y}}<extra></extra>"))
-    #fig.update_yaxes(type="log", title="Values (log)", showticklabels=False)
-    fig.update_yaxes(title="Values")
-    fig.update_layout(title="Boxplot", xaxis_title="Columns",
-                      legend_title="Columns", plot_bgcolor="white")
-    apply_standard_axes(fig)
-    return fig_html(fig)"""
 def _symlog(x):
-    """Symmetrische Log-Transformation: log für große Beträge, linear um 0, negative Werte erlaubt."""
     x = np.asarray(x, dtype=float)
     return np.sign(x) * np.log10(1 + np.abs(x))
 

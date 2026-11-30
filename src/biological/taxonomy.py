@@ -1,3 +1,4 @@
+import re
 from dataclasses import dataclass
 from typing import Tuple
 
@@ -9,16 +10,6 @@ from analysis import fig_html, _config
 SUNBURST_RANKS = ["domain", "kingdom", "phylum", "class", "order", "family", "genus", "species"]
 SUNBURST_PATH = ["superdomain"] + SUNBURST_RANKS
 RANK_ALIASES = {"superkingdom": "domain", "realm": "domain"}
-
-config = {
-    'toImageButtonOptions': {
-        'format': 'png',
-        'filename': None,
-        'height': 1200,
-        'width': 1200,
-        'scale': 4
-    }
-}
 
 
 @dataclass
@@ -32,9 +23,20 @@ class TaxonomyFlags:
     invalid_names: list | None = None
     outdated_names: dict | None = None
     sunburst_plot: str | None = None
+    abbreviated_names: list | None = None
 
 
-def taxonomy_flags(df, col, valid_names, valid_tax_ids, name_to_rank, taxid_to_rank, name_to_scientific, name_to_taxid=None, lineage_resolver=None) -> TaxonomyFlags:
+ABBREV_PREFIX = re.compile(r'^[A-Z]\.\s*[a-z]')
+
+
+def _is_known_abbreviation(name: str, abbreviations: set) -> bool:
+    """'S. aureus' / 'S.aureus' -> True, wenn die Abkürzung zu einem Binomen im Vokabular passt."""
+    return (ABBREV_PREFIX.match(name) is not None
+            and re.sub(r'^([A-Z])\.\s*', r'\1. ', name) in abbreviations)
+
+
+def taxonomy_flags(df, col, valid_names, valid_tax_ids, name_to_rank, taxid_to_rank, name_to_scientific,
+                   name_to_taxid=None, lineage_resolver=None, abbreviations=None) -> TaxonomyFlags:
     if df[col].dtype in ['int64', 'float64'] or pd.api.types.is_numeric_dtype(df[col]):
         taxid_result = is_taxid(df[col], valid_tax_ids)
         if taxid_result is not None:
@@ -57,7 +59,8 @@ def taxonomy_flags(df, col, valid_names, valid_tax_ids, name_to_rank, taxid_to_r
                 sunburst_plot=sunburst_plot
             )
     else:
-        taxonomy_result = is_taxonomy(df[col], valid_names, name_to_rank, name_to_scientific)
+        taxonomy_result = is_taxonomy(df[col], valid_names, name_to_rank, name_to_scientific,
+                                      abbreviations=abbreviations)
         if taxonomy_result is not None:
             sunburst_plot = None
             if name_to_taxid is not None and lineage_resolver is not None:
@@ -78,6 +81,7 @@ def taxonomy_flags(df, col, valid_names, valid_tax_ids, name_to_rank, taxid_to_r
                 is_mixed=taxonomy_result["is_mixed"],
                 invalid_names=taxonomy_result["invalid_names"],
                 outdated_names=taxonomy_result["outdated"],
+                abbreviated_names=taxonomy_result["abbreviated"],
                 sunburst_plot=sunburst_plot
             )
     return TaxonomyFlags(
@@ -101,6 +105,11 @@ def build_lookups(vocab: pd.DataFrame) -> Tuple[set, set, dict, dict, dict]:
     taxid_to_rank = sci.set_index('tax_id')['rank']
 
     return valid_names, valid_tax_ids, name_to_rank, taxid_to_rank, name_to_scientific
+
+
+def build_abbreviations(vocab: pd.DataFrame) -> set:
+    stems = vocab['name_txt'].str.extract(r'^([A-Z][a-z]+) ([a-z][a-z-]+)\b').dropna()
+    return set(stems[0].str[0] + '. ' + stems[1])
 
 
 def is_taxid(col: pd.Series, valid_tax_ids: set, threshold: float = 0.9) -> set | str | None:
@@ -128,7 +137,8 @@ def is_taxid(col: pd.Series, valid_tax_ids: set, threshold: float = 0.9) -> set 
     return None
 
 
-def is_taxonomy(col: pd.Series, valid_names: set, name_to_rank: dict, name_to_scientific: dict, threshold: float = 0.8) -> dict | None:
+def is_taxonomy(col: pd.Series, valid_names: set, name_to_rank: dict, name_to_scientific: dict,
+                threshold: float = 0.8, abbreviations: set | None = None) -> dict | None:
     tmp = col.astype(object)
     uniques = pd.unique(tmp.dropna())
     valid_unique = {u for u in uniques if u in valid_names}
@@ -145,18 +155,37 @@ def is_taxonomy(col: pd.Series, valid_names: set, name_to_rank: dict, name_to_sc
 
         if validity_rate_cleaned > validity_rate:
             validity_rate = validity_rate_cleaned
+
+        # Abgekürzte Artnamen ("S. aureus") zählen für die Erkennung mit
+        if abbreviations and validity_rate < threshold:
+            normalized = names.str.replace(r'^([A-Z])\.\s*', r'\1. ', regex=True)
+            known = {u for u in pd.unique(normalized.dropna()) if u in abbreviations}
+            recognized = is_valid | normalized.isin(known)
+            validity_rate = max(validity_rate, recognized.sum() / len(col))
     else:
         names = tmp.astype(str).str.strip()
 
     if validity_rate > threshold:
         distribution, is_mixed, invalid_names = rank_distribution(names, name_to_rank)
         outdated = find_outdated_names(names, valid_names, name_to_scientific)
+
+        # Abgekürzte Artnamen getrennt von wirklich ungültigen Einträgen melden
+        abbreviated = []
+        if abbreviations:
+            abbreviated = [n for n in invalid_names if _is_known_abbreviation(n, abbreviations)]
+            abbreviated_set = set(abbreviated)
+            invalid_names = [n for n in invalid_names if n not in abbreviated_set]
+            # z. B. 'E. coli' steht in NCBI als alternativer Name -> ist abgekürzt, nicht veraltet
+            abbreviated += sorted(k for k in outdated if ABBREV_PREFIX.match(k))
+            outdated = {k: v for k, v in outdated.items() if not ABBREV_PREFIX.match(k)}
+
         return {
             "valid": True,
             "rank_distribution": distribution,
             "is_mixed": is_mixed,
             "invalid_names": invalid_names if invalid_names else None,
             "outdated": outdated if outdated else None,
+            "abbreviated": abbreviated if abbreviated else None,
         }
     return None
 
@@ -203,15 +232,22 @@ def build_sunburst_data(col: pd.Series, name_to_taxid: dict, lineage_table: pd.D
     counts = col.dropna().astype(str).str.strip().value_counts().reset_index()
     counts.columns = ["name", "count"]
     counts["tax_id"] = counts["name"].map(name_to_taxid)
+    unresolved = int(counts.loc[counts["tax_id"].isna(), "count"].sum())
     counts = counts.dropna(subset=["tax_id"])
 
-    if counts.empty or lineage_table.empty:
+    if (counts.empty and not unresolved) or lineage_table.empty:
         return pd.DataFrame(columns=SUNBURST_PATH + ["count"])
 
     df = counts.merge(lineage_table, on="tax_id", how="left")
 
-    return df[SUNBURST_PATH + ["count"]].dropna(subset=SUNBURST_PATH, how="all")
+    df = df[SUNBURST_PATH + ["count"]].dropna(subset=SUNBURST_PATH, how="all")
 
+    if unresolved:
+        row = {c: None for c in SUNBURST_PATH}
+        row["superdomain"] = "Unresolved"
+        row["count"] = unresolved
+        df = pd.concat([df, pd.DataFrame([row])], ignore_index=True)
+    return df
 
 def build_sunburst_data_from_taxids(col: pd.Series, lineage_table: pd.DataFrame) -> pd.DataFrame:
     counts = pd.to_numeric(col, errors='coerce').dropna().astype(int).value_counts().reset_index()
@@ -225,6 +261,7 @@ def build_sunburst_data_from_taxids(col: pd.Series, lineage_table: pd.DataFrame)
     return df[SUNBURST_PATH + ["count"]].dropna(subset=SUNBURST_PATH, how="all")
 
 
+
 def taxonomy_sunburst_plot(sunburst_df: pd.DataFrame):
     fig = px.sunburst(
         sunburst_df,
@@ -235,6 +272,7 @@ def taxonomy_sunburst_plot(sunburst_df: pd.DataFrame):
             "Viruses": "#0F65A0",
             "Bacteria": "#994564",
             "Eukaryota": "#65A1E1",
+            "Unresolved": "#A1ACBD",
         },
         maxdepth=4,
         height=700,

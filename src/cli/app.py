@@ -8,7 +8,6 @@ import pandas as pd
 from termcolor import colored
 
 from biological.taxonomy_utils import TaxonomyLineageResolver
-from biological.uniprot_swissprot import diagnose_protein_name_mismatch
 from analysis.categorical_analysis import categorical_columns
 from analysis.multivariate_analysis import multivariate_analysis
 from analysis.numeric_analysis import numeric_columns
@@ -17,7 +16,7 @@ from biological.uniprot_swissprot import build_uniprot_lookups, uniprot_flags
 from biological.functional_annotation import annotation_flags, build_annotation_lookup
 from biological.measurement_data import measurement_columns
 from biological.sequence_data import dna_rna_columns, protein_columns
-from biological.taxonomy import taxonomy_flags, build_lookups, build_name_to_taxid
+from biological.taxonomy import taxonomy_flags, build_lookups, build_name_to_taxid, build_abbreviations
 from cli.report_json import write_result_json
 from cli.report_writer import write_report
 from cli.utils import _fmt_duration, print_step, info
@@ -61,14 +60,16 @@ def cli(input: str, tax: bool = False, uniprot: bool = False, func: str = None,
 
     tax_df = get_tax_ids() if tax else None
     valid_names, valid_tax_ids, name_to_rank, taxid_to_rank, name_to_scientific = None, None, None, None, None
-    name_to_taxid, raw_tax_df = None, None
+    name_to_taxid, raw_tax_df, lineage_resolver, abbreviations = None, None, None, None
     if tax and tax_df is not None:
         done = print_step("Building taxonomy lookups")
         valid_names, valid_tax_ids, name_to_rank, taxid_to_rank, name_to_scientific = build_lookups(tax_df)
         name_to_taxid = build_name_to_taxid(tax_df)
+        abbreviations = build_abbreviations(tax_df)
         raw_tax_df = get_taxonomy_raw()
         lineage_resolver = TaxonomyLineageResolver(raw_tax_df)
-        done(f"{len(valid_names):,} scientific names")
+        done(f"{len(valid_names):,} scientific names, "
+             f"{len(abbreviations):,}  abbreviations")
 
     if func == "go":
         done = print_step("Building GO lookup")
@@ -95,18 +96,19 @@ def cli(input: str, tax: bool = False, uniprot: bool = False, func: str = None,
              f"{len(uniprot_lookups['ec_numbers']):,} EC numbers, "
              f"{len(uniprot_lookups['gene_names']):,} gene names")
 
-    #result = diagnose_protein_name_mismatch(df['protein'], uniprot_lookups)
-    #print(result)
-
     done = print_step("Per-column analysis")
     seq_count = 0
     for col_ov in column_overviews:
         if tax and tax_df is not None:
             col_ov.taxonomy = taxonomy_flags(df, col_ov.name, valid_names, valid_tax_ids, name_to_rank, taxid_to_rank,
-                                             name_to_scientific, name_to_taxid, lineage_resolver)
+                                             name_to_scientific, name_to_taxid, lineage_resolver,abbreviations)
+            if col_ov.taxonomy.is_taxonomy:
+                kind = "tax IDs" if col_ov.taxonomy.taxid is not None else "names"
+                info(f"taxonomy ({kind}): {col_ov.name}")
         if func is not None:
-            col_ov.annotation = [annotation_flags(df, col_ov.name, func)]
-            is_func_anno = col_ov.annotation is not None
+            flags = annotation_flags(df, col_ov.name, func)
+            col_ov.annotation = [flags]
+            is_func_anno = flags is not None and flags.is_annotation
         else:
             is_func_anno = False
 
