@@ -58,7 +58,8 @@ def count_histogram(series: pd.Series, **px_kwargs):
     if x.dtype != object:
         x = _compact(x.astype(float))
     counts = pd.DataFrame({name: x, "count": _compact(vc.to_numpy())})
-    fig = px.histogram(counts, x=name, y="count", histfunc="sum", **px_kwargs)
+    fig = px.histogram(counts, x=name, y="count", histfunc="sum",
+                       orientation="v", **px_kwargs)
     fig.update_traces(hovertemplate=f"{name}=%{{x}}<br>count=%{{y}}<extra></extra>")
     fig.update_yaxes(title_text="count")
     return fig
