@@ -1,0 +1,67 @@
+{
+  "upload_type": "software",
+  "title": "BioProfileKit: Data-quality profiling for bioinformatics tabular data",
+  "description": "<p>BioProfileKit (BPK) is a domain-specific exploratory data analysis and data-quality profiling tool for bioinformatics tabular data (CSV, TSV, JSON, Parquet). It generates interactive, self-contained HTML reports covering sequence profiling, biological metadata validation and ML/DL readiness, and is available as a command-line tool and as a web service.</p><p>Sonja Diedrich and Maria Hansen contributed equally to this work.</p>",
+  "creators": [
+    {
+      "name": "Diedrich, Sonja",
+      "affiliation": "Justus Liebig University Giessen",
+      "orcid": "0009-0000-8875-1367"
+    },
+    {
+      "name": "Hansen, Maria",
+      "affiliation": "Justus Liebig University Giessen",
+      "orcid": "0009-0001-3265-8654"
+    },
+    {
+      "name": "Hahnfeld, Julian M.",
+      "affiliation": "Justus Liebig University Giessen",
+      "orcid": "0000-0002-8784-9773"
+    },
+    {
+      "name": "Knopp, Felix",
+      "affiliation": "Justus Liebig University Giessen",
+      "orcid": "0009-0002-3806-5363"
+    },
+    {
+      "name": "Goesmann, Alexander",
+      "affiliation": "Justus Liebig University Giessen",
+      "orcid": "0000-0002-7086-2568"
+    }
+  ],
+  "license": "mit",
+  "access_right": "open",
+  "language": "eng",
+  "keywords": [
+    "bioinformatics",
+    "data profiling",
+    "data quality",
+    "exploratory data analysis",
+    "sequence data",
+    "metadata validation",
+    "machine learning readiness",
+    "FAIR"
+  ],
+  "related_identifiers": [
+    {
+      "identifier": "https://github.com/BioWarlock/BioProfileKit",
+      "relation": "isSupplementTo",
+      "resource_type": "software"
+    },
+    {
+      "identifier": "https://pypi.org/project/bioprofilekit/",
+      "relation": "isIdenticalTo",
+      "resource_type": "software"
+    },
+    {
+      "identifier": "https://bioprofilekit.computational.bio",
+      "relation": "isDocumentedBy",
+      "resource_type": "other"
+    }
+  ],
+  "communities": [
+    {
+      "identifier": "biowarlock"
+    }
+  ]
+}
