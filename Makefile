@@ -15,7 +15,6 @@ help:
 install:
 	python -m pip install --upgrade pip
 	pip install -e .
-	python setup.py build_ext --inplace
 
 clean:
 	rm -rf build/ dist/ */*.egg-info/
