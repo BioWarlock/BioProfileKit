@@ -9,7 +9,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "BioProfileKit"
-version = "1.0.0"
+version = "1.0.1"
 description = "Automated exploratory data analysis and data quality profiling for biological tabular data"
 readme = "README.md"
 authors = [
@@ -28,7 +28,7 @@ license-files = ["LICENSE"]
 requires-python = ">=3.13"
 keywords = ["bioinformatics", "data-analysis", "proteomics", "EDA", "data-quality", "profiling", "data profiling"]
 classifiers = [
-    "Development Status :: 3 - Alpha", #ToDo Change before 1.0
+    "Development Status :: 5 - Production/Stable",
     "Intended Audience :: Science/Research",
     "Operating System :: OS Independent",
     "Programming Language :: Python :: 3",
