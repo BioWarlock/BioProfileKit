@@ -1,264 +1,235 @@
-import random
 import json
-
-import numpy as np
-import pandas as pd
+import random
 import string
 from datetime import datetime
+from pathlib import Path
+
+import click
+import numpy as np
+import pandas as pd
+
+import config
 
 
-def main():
-    log = []
-    file = "iedb"
-
-    df = pd.read_csv("../data/iedb.tsv", sep="\t", index_col=0, low_memory=False)
-    df = create_subset(df, keep_perc=0.75, seed=42, file=file, log=log)
-    df = inject_numeric_in_text(df, seed=42, log=log)
-    df = inject_invalid_chars(df, 10, seed=42, log=log)
-    df = inject_sequence_anomalies(df, "peptide", n_affected=20, seed=42, mode="random_ascii", log=log)
-    df = duplicate_column(df, 42, log=log)
-    df = duplicate_rows(df, 42, log=log)
-    df = empty(df, seed=42, log=log)
+@click.command()
+@click.option("--dataset", "datasets", multiple=True, type=click.Choice(list(config.DATASETS)),
+              help="Dataset(s) from config.DATASETS; default: all.")
+def cli(datasets):
+    for name in datasets or config.DATASETS:
+        prepare_dataset(name)
 
 
-    summarize_log(log, file)
-    df.to_csv("../data/iedb_subset_75.tsv", sep="\t", index=True, header=True)
+def _now():
+    return datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+
+
+def _rng(seed, step):
+    return random.Random(f"{seed}-{step}")
+
+
+def _is_numeric(series):
+    return pd.api.types.is_numeric_dtype(series) and not pd.api.types.is_bool_dtype(series)
+
+
+def _replace_char(rng, value, alphabet):
+    pos = rng.randrange(len(value))
+    char = rng.choice(alphabet)
+    return value[:pos] + char + value[pos + 1:], char
+
+
+def _touched_rows(log):
+    rows = set()
+    for step in log:
+        rows.update(cell["row"] for cell in step.get("cells", []))
+        rows.update(step.get("emptied_rows", []))
+    return rows
+
+
+def _touched_columns(log):
+    return {cell["column"] for step in log for cell in step.get("cells", [])}
+
+
+def _free_rows(df, log, column=None):
+    touched = _touched_rows(log)
+    index = df.index if column is None else df.index[df[column].notna()]
+    return [i for i in index if i not in touched]
+
+
+def injection_count(value, n_rows):
+    if isinstance(value, bool):
+        return int(value)
+    if isinstance(value, float):
+        return max(config.MIN_INJECTED, round(value * n_rows))
+    return int(value)
+
+
+def injection_plan(cfg, n_rows):
+    plan = {**config.INJECTION, **cfg.get("injection", {})}
+    return {key: injection_count(value, n_rows) for key, value in plan.items()}
+
+
+def subset_paths(name, fraction):
+    pct = int(round(fraction * 100))
+    folder = config.result_dirs(name)["data"]
+    stem = f"{name}_subset_{pct}"
+    return {"label": f"subset_{pct}", "folder": folder,
+            "clean": folder / f"{stem}_clean.tsv",
+            "manipulated": folder / f"{stem}_manipulated.tsv",
+            "log": folder / f"{stem}_log.json"}
+
+def inject_numeric_in_text(df, n, seed, log, cfg):
+    rng = _rng(seed, "numeric_in_text")
+    candidates = [c for c in df.columns if not _is_numeric(df[c]) and c not in config.sequence_columns(cfg)
+                  and c != cfg["target"] and df[c].notna().any()
+                  and not df[c].dropna().astype(str).str.contains(r"\d").any()]
+    column = cfg["text_column"] or (rng.choice(candidates) if candidates else None)
+    if column is None:
+        print("[WARN] numeric_in_text skipped - no text column without digits")
+        return df
+    cells = []
+    rows = _free_rows(df, log, column)
+    for row in rng.sample(rows, min(n, len(rows))):
+        original = str(df.at[row, column])
+        injected, char = _replace_char(rng, original, string.digits)
+        df.at[row, column] = injected
+        cells.append({"row": row, "column": column, "original": original,
+                      "injected": injected, "char": char})
+    log.append({"timestamp": _now(), "action": "inject_numeric_in_text", "column": column,
+                "n_affected": len(cells), "seed": seed, "cells": cells})
     return df
 
 
-def create_subset(df: pd.DataFrame, keep_perc: float, seed: int, file, log: list):
-    n_keep = int(len(df) * keep_perc)
-    df_ = df.sample(n=n_keep, random_state=seed)
-    removed = df.drop(df_.index)
-
-    log_entry = {
-        "timestamp": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
-        "action": "create_subset",
-        "rows": len(df),
-        "columns": len(df.columns),
-        "percentage": keep_perc,
-        "kept_rows": len(df_),
-        "kept_columns": len(df_.columns),
-        "removed_datapoints": len(removed),
-        "seed": seed,
-        "removed_indices": removed.index.tolist(),
-    }
-    #removed.to_csv(f"removed_datapoints_{file}.tsv", sep="\t")
-    log.append(log_entry)
-    return df_
-
-
-def duplicate_column(df: pd.DataFrame, seed: int, log: list):
-    rng = random.Random(seed)
-    col = rng.choice(df.columns.tolist())
-    dup_name = f"{col}_dup"
-    df[dup_name] = df[col]
-
-    log_entry = {
-        "timestamp": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
-        "action": "duplicate_column",
-        "original_column": col,
-        "dup_name": dup_name,
-        "seed": seed,
-    }
-    log.append(log_entry)
-    return df
-
-
-def duplicate_rows(df: pd.DataFrame, seed: int, log: list):
-    dups = df.duplicated().sum()
-    rng = random.Random(seed)
-    n_dup = 100
-    dup_indices = rng.sample(df.index.tolist(), n_dup)
-
-    dup_rows = df.loc[dup_indices]
-    df_new = pd.concat([df, dup_rows], ignore_index=True)
-
-    log_entry = {
-        "timestamp": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
-        "action": "duplicate_rows",
-        "orginal_dups": dups,
-        "dup_rows": len(dup_rows),
-        "n_duplicated": n_dup,
-        "duplicated_indices": dup_indices,
-        "sum_duplicated": df_new.duplicated().sum(),
-        "seed": seed,
-    }
-    log.append(log_entry)
-    return df_new
-
-
-def empty(df: pd.DataFrame, seed: int, log: list):
-    rng = random.Random(seed)
-    df_new = df.copy()
-
-    n_empty = 50
-    emptied_indices = rng.sample(df_new.index.tolist(), n_empty)
-    df_new.loc[emptied_indices] = np.nan
-
-    col_name = "empty_col"
-    df_new[col_name] = np.nan
-
-    log_entry = {
-        "timestamp": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
-        "action": "empty",
-        "delete_rows": n_empty,
-        "n_rows_emptied": len(emptied_indices),
-        "empty_col": col_name,
-        "emptied_indices": emptied_indices,
-        "seed": seed,
-    }
-    log.append(log_entry)
-    return df_new
-
-
-def inject_numeric_in_text(df: pd.DataFrame, seed: int, log: list):
-    rng = random.Random(seed)
-    col = rng.choice(df.select_dtypes(exclude=["float64", "int64"]).columns.tolist())
-    df_new = df.copy()
-
-    valid_idx = df_new[df_new[col].notna()].index.tolist()
-    n_affected = 50
-    affected_indices = rng.sample(valid_idx, n_affected)
-
-    original_values = {}
-    for idx in affected_indices:
-        val = str(df_new.at[idx, col])
-        original_values[idx] = val
-        if len(val) == 0:
+def inject_invalid_chars(df, n, seed, log, cfg):
+    rng = _rng(seed, "invalid_chars")
+    columns = [c for c in df.columns if c not in config.sequence_columns(cfg) and c != cfg["target"]
+               and (config.INVALID_CHARS or _is_numeric(df[c]))]
+    rows = _free_rows(df, log)
+    chosen, cells, attempts = set(), [], 0
+    while len(cells) < n and attempts < 100 * n and rows and columns:
+        attempts += 1
+        row, column = rng.choice(rows), rng.choice(columns)
+        value = df.at[row, column]
+        if (row, column) in chosen or pd.isna(value):
             continue
-        pos = rng.randrange(len(val))
-        digit = rng.choice(string.digits)
-        df_new.at[idx, col] = val[:pos] + digit + val[pos + 1:]
-    log_entry = {
-        "timestamp": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
-        "action": "inject_numeric_in_text",
-        "column": col,
-        "n_affected": n_affected,
-        "affected_indices": affected_indices,
-        "original_values": original_values,
-        "seed": seed,
-    }
-    log.append(log_entry)
-    return df_new
-
-
-def inject_invalid_chars(df: pd.DataFrame, n_affected: int, seed: int, log: list):
-    rng = random.Random(seed)
-    df_new = df.copy()
-    invalid_chars = ["#", "@", "$", "%", "&", "\x00", "\x1f", "§"]
-
-    all_cells = [
-        (idx, col)
-        for col in df_new.columns
-        for idx in df_new[df_new[col].notna()].index
-    ]
-    affected_cells = rng.sample(all_cells, min(n_affected, len(all_cells)))
-
-    original_values = {}
-    anomaly_types = {}
-
-    for idx, col in affected_cells:
-        val = df_new.at[idx, col]
-        original_values[(idx, col)] = val
-
-        if pd.api.types.is_numeric_dtype(df_new[col]):
-            df_new.at[idx, col] = rng.choice([np.inf, -np.inf])
-            anomaly_types[(idx, col)] = "infinite"
+        chosen.add((row, column))
+        if _is_numeric(df[column]):
+            if not pd.api.types.is_float_dtype(df[column]):
+                df[column] = df[column].astype("float64")
+            injected, char, kind = rng.choice([np.inf, -np.inf]), None, "infinite"
         else:
-            str_val = str(val)
-            if len(str_val) == 0:
-                continue
-            pos = rng.randrange(len(str_val))
-            char = rng.choice(invalid_chars)
-            df_new.at[idx, col] = str_val[:pos] + char + str_val[pos + 1:]
-            anomaly_types[(idx, col)] = "invalid_char"
-
-    log_entry = {
-        "timestamp": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
-        "action": "inject_invalid_chars",
-        "n_affected": len(affected_cells),
-        "affected_cells": [f"{idx}|{col}" for idx, col in affected_cells],
-        "anomaly_types": {f"{idx}|{col}": t for (idx, col), t in anomaly_types.items()},
-        "original_values": {f"{idx}|{col}": v for (idx, col), v in original_values.items()},
-        "seed": seed,
-    }
-    log.append(log_entry)
-    return df_new
+            injected, char = _replace_char(rng, str(value), config.INVALID_CHARS)
+            kind = "invalid_char"
+        df.at[row, column] = injected
+        cells.append({"row": row, "column": column, "type": kind, "original": value,
+                      "injected": injected, "char": char})
+    log.append({"timestamp": _now(), "action": "inject_invalid_chars", "n_affected": len(cells),
+                "seed": seed, "cells": cells})
+    return df
 
 
-def inject_sequence_anomalies(df: pd.DataFrame, column: str, n_affected: int, seed: int, log: list,
-                               mode: str = "random_ascii"):
-    dna = str.maketrans("ACGTacgt", "TGCAtgca")
-    rng = random.Random(seed)
-    df_new = df.copy()
-
-    valid_idx = df_new[df_new[column].notna()].index.tolist()
-    affected_indices = rng.sample(valid_idx, min(n_affected, len(valid_idx)))
-
-    original_values = {}
-    for idx in affected_indices:
-        val = str(df_new.at[idx, column])
-        original_values[idx] = val
-        if len(val) == 0:
-            continue
-
-        if mode == "random_ascii":
-            pos = rng.randrange(len(val))
-            invalid_char = rng.choice("!\"#$%&/()=?*+~0123456789")
-            df_new.at[idx, column] = val[:pos] + invalid_char + val[pos + 1:]
-
-        elif mode == "reverse_complement":
-            df_new.at[idx, column] = val.translate(dna)[::-1]
-
-    log_entry = {
-        "timestamp": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
-        "action": "inject_sequence_anomalies",
-        "column": column,
-        "mode": mode,
-        "n_affected": len(affected_indices),
-        "affected_indices": affected_indices,
-        "original_values": original_values,
-        "seed": seed,
-    }
-    log.append(log_entry)
-    return df_new
+def inject_sequence_anomalies(df, n, seed, log, cfg):
+    for column in config.sequence_columns(cfg):
+        rng = _rng(seed, f"sequence_{column}")
+        cells = []
+        rows = _free_rows(df, log, column)
+        for row in rng.sample(rows, min(n, len(rows))):
+            original = str(df.at[row, column])
+            injected, char = _replace_char(rng, original, config.SEQUENCE_INVALID_CHARS)
+            df.at[row, column] = injected
+            cells.append({"row": row, "column": column, "original": original,
+                          "injected": injected, "char": char})
+        log.append({"timestamp": _now(), "action": "inject_sequence_anomalies", "column": column,
+                    "n_affected": len(cells), "seed": seed, "cells": cells})
+    return df
 
 
-def summarize_log(log: list[dict], file: str):
-    with open(f"log_{file}.json", "w") as f:
-        json.dump(log, f, indent=2, default=str)
+def duplicate_column(df, seed, log):
+    rng = _rng(seed, "duplicate_column")
+    non_empty = [c for c in df.columns if df[c].notna().any()]
+    used = _touched_columns(log)
+    column = rng.choice([c for c in non_empty if c not in used] or non_empty)
+    df[f"{column}_dup"] = df[column]
+    log.append({"timestamp": _now(), "action": "duplicate_column", "original_column": column,
+                "dup_name": f"{column}_dup", "seed": seed})
+    return df
 
-    print(f"\n{'=' * 70}")
-    print(f"Manipulation Summary: {file}")
-    print(f"{'=' * 70}")
-    print(f"{'Step':<3} {'Action':<26} {'n_affected':<12} {'Details'}")
-    print(f"{'-' * 70}")
 
-    for i, entry in enumerate(log, start=1):
-        action = entry.get("action", "-")
+def empty_rows(df, n, seed, log):
+    free = _free_rows(df, log)
+    rows = _rng(seed, "empty_rows").sample(free, min(n, len(free)))
+    df.loc[rows] = np.nan
+    log.append({"timestamp": _now(), "action": "empty_rows", "n_rows_emptied": len(rows),
+                "emptied_rows": rows, "seed": seed})
+    return df
 
-        n_affected = (
-            entry.get("n_affected")
-            or entry.get("kept_rows")
-            or entry.get("n_rows_emptied")
-            or entry.get("n_duplicated")
-            or "-"
-        )
 
-        details = (
-            entry.get("column")
-            or entry.get("original_column")
-            or entry.get("mode")
-            or entry.get("empty_col")
-            or ""
-        )
+def empty_column(df, log, name="empty_col"):
+    df[name] = np.nan
+    log.append({"timestamp": _now(), "action": "empty_column", "empty_col": name})
+    return df
 
-        print(f"{i:<3} {action:<26} {str(n_affected):<12} {details}")
 
-    print(f"{'-' * 70}")
-    print(f"Total steps: {len(log)}  ->  log_{file}.json\n")
+def duplicate_rows(df, n, seed, log):
+    free = _free_rows(df, log)
+    sources = _rng(seed, "duplicate_rows").sample(free, min(n, len(free)))
+    n = len(sources)
+    if pd.api.types.is_integer_dtype(df.index):
+        start = int(df.index.max()) + 1
+        labels = list(range(start, start + n))
+    else:
+        labels = [f"{s}_dup{k}" for k, s in enumerate(sources)]
+    copies = df.loc[sources].copy()
+    copies.index = pd.Index(labels, name=df.index.name)
+    log.append({"timestamp": _now(), "action": "duplicate_rows", "n_duplicated": n,
+                "copies": dict(zip(labels, sources)), "seed": seed})
+    return pd.concat([df, copies])
 
+
+def manipulate(clean, seed, cfg, log):
+    injection = injection_plan(cfg, len(clean))
+    df = clean.copy()
+    if injection.get("numeric_in_text"):
+        df = inject_numeric_in_text(df, injection["numeric_in_text"], seed, log, cfg)
+    if injection.get("invalid_chars"):
+        df = inject_invalid_chars(df, injection["invalid_chars"], seed, log, cfg)
+    if injection.get("sequence_anomalies") and config.sequence_columns(cfg):
+        df = inject_sequence_anomalies(df, injection["sequence_anomalies"], seed, log, cfg)
+    if injection.get("duplicate_column"):
+        df = duplicate_column(df, seed, log)
+    if injection.get("empty_rows"):
+        df = empty_rows(df, injection["empty_rows"], seed, log)
+    if injection.get("empty_column"):
+        df = empty_column(df, log)
+    if injection.get("duplicate_rows"):
+        df = duplicate_rows(df, injection["duplicate_rows"], seed, log)
+    return df
+
+
+def prepare_dataset(name):
+    cfg = config.DATASETS[name]
+    df = pd.read_csv(cfg["path"], sep=cfg["sep"], index_col=cfg.get("index_col"), low_memory=False)
+    df = df.reset_index(drop=True)
+    print(f"{name}: {df.shape[0]} rows x {df.shape[1]} columns")
+
+    for fraction in config.SUBSET_FRACTIONS:
+        paths = subset_paths(name, fraction)
+        paths["folder"].mkdir(parents=True, exist_ok=True)
+
+        clean = df.sample(n=int(len(df) * fraction), random_state=config.SEED)
+        log = [{"timestamp": _now(), "action": "create_subset", "source": str(cfg["path"]),
+                "rows": len(df), "fraction": fraction, "kept_rows": len(clean), "seed": config.SEED}]
+        manipulated = manipulate(clean, config.SEED, cfg, log)
+
+        clean.to_csv(paths["clean"], sep="\t", index=False)
+        manipulated.to_csv(paths["manipulated"], sep="\t", index=False)
+        paths["log"].write_text(json.dumps(log, indent=1, default=str))
+
+        print(f"\nsubset {fraction:.0%}: {len(clean)} clean -> {len(manipulated)} manipulated rows")
+        for step in log[1:]:
+            detail = step.get("column") or step.get("original_column") or step.get("empty_col") or ""
+            n = step.get("n_affected", step.get("n_rows_emptied", step.get("n_duplicated", "")))
+            print(f"  {step['action']:<28} {str(n):>5}  {detail}")
+        print(f"  -> {paths['folder']}")
 
 if __name__ == "__main__":
-    main()
+    cli()
