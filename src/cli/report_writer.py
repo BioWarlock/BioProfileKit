@@ -3,7 +3,7 @@ from datetime import datetime
 from pathlib import Path
 
 from jinja2 import Environment, FileSystemLoader
-from importlib_resources import files
+from importlib.resources import files
 from plotly.offline import get_plotlyjs
 
 TEMPLATE_DIR = files("templates").joinpath()

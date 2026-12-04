@@ -9,7 +9,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "BioProfileKit"
-version = "1.0.2"
+version = "1.0.3"
 description = "Automated exploratory data analysis and data quality profiling for biological tabular data"
 readme = "README.md"
 authors = [

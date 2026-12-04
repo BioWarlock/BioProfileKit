@@ -7,6 +7,7 @@
 ![PyPI - Status](https://img.shields.io/pypi/status/bioprofilekit.svg?label=Status&color=green)
 [![Downloads](https://img.shields.io/pepy/dt/bioprofilekit?label=Downloads&color=green)](https://pepy.tech/project/bioprofilekit)
 [![Conda](https://img.shields.io/conda/vn/bioconda/bioprofilekit.svg?label=Bioconda&color=green)](https://bioconda.github.io/recipes/bioprofilekit/README.html)
+[![bio.tools](https://img.shields.io/badge/bio.tools-bioprofilekit-green)](https://bio.tools/bioprofilekit)
 
 
 ## Overview
