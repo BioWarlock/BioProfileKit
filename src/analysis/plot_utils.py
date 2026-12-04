@@ -38,6 +38,7 @@ def apply_standard_axes(fig, tick_angle=None):
     fig.update_xaxes(**x_kwargs)
     fig.update_yaxes(mirror=True, ticks='outside', showline=True,
                      linecolor='black', gridcolor='lightgrey')
+
 def _compact(a) -> np.ndarray:
     a = np.asarray(a)
     if a.dtype == np.float64:
