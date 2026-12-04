@@ -2,6 +2,12 @@
 [![Python: 3.13+](https://img.shields.io/badge/Python-3.13%2B-green.svg)](https://www.python.org/downloads/release/python-3130/) [![License: MIT](https://img.shields.io/badge/License-MIT-darkred.svg)](https://opensource.org/licenses/MIT)
 [![pages-build-deployment](https://github.com/BioWarlock/BioProfileKit/actions/workflows/pages/pages-build-deployment/badge.svg?branch=main)](https://github.com/BioWarlock/BioProfileKit/actions/workflows/pages/pages-build-deployment)
 
+[![GitHub release](https://img.shields.io/github/v/release/BioWarlock/BioProfileKit.svg?label=Release&color=darkred)](https://github.com/BioWarlock/BioProfileKit/releases)
+[![PyPI](https://img.shields.io/pypi/v/bioprofilekit.svg?label=PyPI&color=green)](https://pypi.org/project/bioprofilekit)
+![PyPI - Status](https://img.shields.io/pypi/status/bioprofilekit.svg?label=Status&color=green)
+[![Downloads](https://img.shields.io/pepy/dt/bioprofilekit?label=Downloads&color=green)](https://pepy.tech/project/bioprofilekit)
+[![Conda](https://img.shields.io/conda/vn/bioconda/bioprofilekit.svg?label=Bioconda&color=green)](https://bioconda.github.io/recipes/bioprofilekit/README.html)
+
 
 ## Overview
 

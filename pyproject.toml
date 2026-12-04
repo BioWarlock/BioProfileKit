@@ -50,7 +50,7 @@ dependencies = [
     "requests>=2.34.2",
     "goatools>=1.6.9",
     "biopython>=1.88",
-    "weblogo>=3.9",
+    "weblogo>=3.7",
     "scikit-learn>=1.9.1",
 ]
 
