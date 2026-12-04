@@ -1,5 +1,6 @@
 # BioProfileKit
 [![Python: 3.13+](https://img.shields.io/badge/Python-3.13%2B-green.svg)](https://www.python.org/downloads/release/python-3130/) [![License: MIT](https://img.shields.io/badge/License-MIT-darkred.svg)](https://opensource.org/licenses/MIT)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24836212.svg)](https://doi.org/10.5281/zenodo.24836212)
 [![pages-build-deployment](https://github.com/BioWarlock/BioProfileKit/actions/workflows/pages/pages-build-deployment/badge.svg?branch=main)](https://github.com/BioWarlock/BioProfileKit/actions/workflows/pages/pages-build-deployment)
 [![GitHub release](https://img.shields.io/github/v/release/BioWarlock/BioProfileKit.svg?label=Release&color=darkred)](https://github.com/BioWarlock/BioProfileKit/releases)
 [![PyPI](https://img.shields.io/pypi/v/bioprofilekit.svg?label=PyPI&color=green)](https://pypi.org/project/bioprofilekit)

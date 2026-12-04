@@ -12,25 +12,34 @@ abstract: >-
 authors:
   - given-names: Sonja
     family-names: Diedrich
-    affiliation: Justus Liebig University Giessen
+    affiliation: Bioinformatics & Systems Biology, Justus Liebig University Giessen, Giessen, Germany
     orcid: "https://orcid.org/0009-0000-8875-1367"
   - given-names: Maria
     family-names: Hansen
-    affiliation: Justus Liebig University Giessen
+    affiliation: Bioinformatics & Systems Biology, Justus Liebig University Giessen, Giessen, Germany
     orcid: "https://orcid.org/0009-0001-3265-8654"
   - given-names: Julian M.
     family-names: Hahnfeld
-    affiliation: Justus Liebig University Giessen
+    affiliation: Bioinformatics & Systems Biology, Justus Liebig University Giessen, Giessen, Germany
     orcid: "https://orcid.org/0000-0002-8784-9773"
   - given-names: Felix
     family-names: Knopp
-    affiliation: Justus Liebig University Giessen
+    affiliation: Bioinformatics & Systems Biology, Justus Liebig University Giessen, Giessen, Germany
     orcid: "https://orcid.org/0009-0002-3806-5363"
   - given-names: Alexander
     family-names: Goesmann
-    affiliation: Justus Liebig University Giessen
+    affiliation: Bioinformatics & Systems Biology, Justus Liebig University Giessen, Giessen, Germany
     orcid: "https://orcid.org/0000-0002-7086-2568"
-version: 1.0.0
+version: 1.0.2
+doi: 10.5281/zenodo.24836212
+date-released: "2026-12-04"
+identifiers:
+  - type: doi
+    value: 10.5281/zenodo.24836212
+    description: Concept DOI (all versions)
+  - type: doi
+    value: 10.5281/zenodo.24836213
+    description: Version 1.0.2
 license: MIT
 repository-code: "https://github.com/BioWarlock/BioProfileKit"
 url: "https://bioprofilekit.computational.bio"
