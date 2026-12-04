@@ -1,7 +1,7 @@
 import sysconfig
 import numpy as np
 from Cython.Build import cythonize
-from setuptools import setup, Extension, find_packages
+from setuptools import setup, Extension
 
 
 def get_python_include_dir():
@@ -21,11 +21,8 @@ extensions = [
               include_dirs=[np.get_include()])
 ]
 
+# Metadata (name, version, packages) comes from pyproject.toml;
+# setup.py only defines the Cython extensions.
 setup(
-    name="BioProfileKit",
-    version="0.1",
-    packages=find_packages(where="src"),
-    package_dir={"": "src"},
     ext_modules=cythonize(extensions, compiler_directives={'language_level': "3"}, force=True),
-    zip_safe=False,
 )
