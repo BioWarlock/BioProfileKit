@@ -89,13 +89,25 @@ BioProfileKit is a service of [de.NBI](https://www.denbi.de), the German Network
 
 ## Installation
 
-Requires Python 3.13 or newer and a C compiler (for the Cython extensions).
+Requires Python 3.13 or newer.
+
+**From PyPI**
+
+```bash
+pip install BioProfileKit
+```
+
+Prebuilt wheels are available for CPython 3.13 and 3.14 on Linux (x86-64, ARM64), macOS (x86-64, ARM64) and Windows (x86-64). On other platforms, pip builds from the source distribution, which requires a C compiler for the Cython extensions.
+
+**From source**
+
+Building from source requires a C compiler (for the Cython extensions).
 
 ```bash
 make install
 ```
 
-**Manual installation**
+**Manual installation from source**
 ```bash
 pip install -e .
 python setup.py build_ext --inplace
